@@ -16,4 +16,4 @@
 - Пуш, создание репозитория, выкладка `Code.gs` — только после «да» владельца. PIN вводит человек.
 
 ## Команды
-`npm run dev` · `npm test` · `npm run build` · `npm run mock` · `python -m pytest tools/test_pack.py` · `python tools/pack.py`
+`npm run dev` · `npm test` · `npm run build` · `npm run mock` · `python -X utf8 tools/test_pack.py` · `python tools/pack.py`
