@@ -4,6 +4,7 @@ import '@fontsource-variable/nunito';
 import './styles/scene.css';
 import { mountScene, showBubble } from './scene/scene';
 import { mountWindows } from './scene/windows';
+import { openCard } from './scene/card';
 import { createSeenStore, memoryStorage } from './scene/seen';
 import geometry from './scene/geometry.json';
 import { api } from './shared/api';
@@ -45,8 +46,16 @@ function loadImage(date: string): Promise<string> {
   return p;
 }
 
-function openDay(day: OpenDay) {
-  console.info('Открыт день', day.date); // карточка — Task 10
+function openMailbox(_date?: string) {
+  if (!MAILBOX_READY) {
+    const m = geometry.mailbox;
+    showBubble(scene.layer, m.x + m.w / 2, m.y - 10, 'Скоро здесь можно будет отправлять задания');
+  }
+}
+
+async function openDay(day: OpenDay) {
+  const imageUrl = day.image ? await loadImage(day.date).catch(() => null) : null;
+  openCard(day, { imageUrl, onTask: openMailbox });
 }
 
 const windows = mountWindows(scene, { loadImage, seen, onOpened: openDay });
@@ -84,9 +93,4 @@ document.addEventListener('visibilitychange', () => {
 });
 refresh();
 
-scene.mailbox.addEventListener('click', () => {
-  if (!MAILBOX_READY) {
-    const m = geometry.mailbox;
-    showBubble(scene.layer, m.x + m.w / 2, m.y - 10, 'Скоро здесь можно будет отправлять задания');
-  }
-});
+scene.mailbox.addEventListener('click', () => openMailbox());
