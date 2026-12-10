@@ -15,6 +15,12 @@ const DAYS = [
 ];
 const BRANCHES = ['Калуга', 'Нижний Новгород'];
 const LIMITS = { title: 80, emoji: 16, text: 4000, taskText: 1000, name: 80, group: 40, answerText: 2000 };
+/** Картинка дня (уже сжатая страницей): типы и предел длины data URL. */
+const DAY_IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
+const DAY_IMAGE_MAX = 250000;
+/** CacheService хранит значение до 100 КБ; картинку дня держим там 6 часов. */
+const CACHE_VALUE_MAX = 100000;
+const CACHE_SEC = 21600;
 
 /** Листы и колонки; первая строка — заголовок. Все ячейки текстовые ('@'), иначе «2026-12-14» станет датой. */
 const SHEETS = {
@@ -195,6 +201,102 @@ function saveDayAction_(body) {
   });
 }
 
+// ---------------------------------------------------------------- картинки на Диске
+
+/** data URL → { type, bytes }; длиннее max — too_large, не тот тип или не base64 — bad_request. */
+function parseDataUrl_(value, max, types) {
+  if (typeof value !== 'string') throw fail_('bad_request');
+  if (value.length > max) throw fail_('too_large');
+  const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!m || types.indexOf(m[1]) < 0) throw fail_('bad_request');
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(m[2]);
+  } catch (err) {
+    throw fail_('bad_request');
+  }
+  return { type: m[1], bytes: bytes };
+}
+
+function folder_() {
+  return DriveApp.getFolderById(props_().getProperty('FOLDER_ID'));
+}
+
+function answersFolder_() {
+  const root = folder_();
+  const it = root.getFoldersByName('answers');
+  return it.hasNext() ? it.next() : root.createFolder('answers');
+}
+
+const EXTENSIONS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+
+function saveFile_(folder, parsed, name) {
+  const blob = Utilities.newBlob(parsed.bytes, parsed.type, name + '.' + EXTENSIONS[parsed.type]);
+  return folder.createFile(blob).getId();
+}
+
+function trashFile_(fileId) {
+  if (!fileId) return;
+  try {
+    DriveApp.getFileById(fileId).setTrashed(true);
+  } catch (err) {
+    console.error('Не удалось убрать файл ' + fileId + ': ' + err);
+  }
+}
+
+function fileDataUrl_(fileId) {
+  const blob = DriveApp.getFileById(fileId).getBlob();
+  return 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes());
+}
+
+/** Картинка дня с кэшем по версии: новая загрузка меняет версию, старый ключ просто истекает. */
+function dayImageDataUrl_(d) {
+  const cache = CacheService.getScriptCache();
+  const key = 'img:' + d.date + ':' + d.imageVersion;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const value = fileDataUrl_(d.imageId);
+  if (value.length < CACHE_VALUE_MAX) {
+    try {
+      cache.put(key, value, CACHE_SEC);
+    } catch (err) {
+      console.error('Кэш картинки: ' + err);
+    }
+  }
+  return value;
+}
+
+function imageGet_(params) {
+  const d = findDay_(params.date);
+  if (!isAvailable_(d.date, today_(), d.title)) throw fail_('locked');
+  if (!d.imageId) throw fail_('not_found');
+  return { ok: true, dataUrl: dayImageDataUrl_(d) };
+}
+
+function setDayImageAction_(body) {
+  const parsed = body.dataUrl === null ? null : parseDataUrl_(body.dataUrl, DAY_IMAGE_MAX, DAY_IMAGE_TYPES);
+  return withLock_(function () {
+    const d = findDay_(body.date);
+    trashFile_(d.imageId);
+    if (parsed) {
+      d.imageVersion = String(Date.now());
+      d.imageId = saveFile_(folder_(), parsed, 'day-' + d.date + '-' + d.imageVersion);
+    } else {
+      d.imageId = '';
+      d.imageVersion = '';
+    }
+    d.updatedAt = nowIso_();
+    writeDay_(d);
+    return { ok: true, day: adminDay_(d, today_()) };
+  });
+}
+
+function adminImageAction_(body) {
+  const d = findDay_(body.date);
+  if (!d.imageId) throw fail_('not_found');
+  return { ok: true, dataUrl: dayImageDataUrl_(d) };
+}
+
 // ---------------------------------------------------------------- PIN и разбор запросов
 
 function checkPin_(pin) {
@@ -206,6 +308,8 @@ const ADMIN_ACTIONS = {
   login: function () { return { ok: true }; },
   adminDays: adminDaysAction_,
   saveDay: saveDayAction_,
+  setDayImage: setDayImageAction_,
+  adminImage: adminImageAction_,
 };
 
 const PUBLIC_ACTIONS = {};
@@ -243,6 +347,7 @@ function doPost(e) {
 
 const GET_ACTIONS = {
   calendar: calendarGet_,
+  image: imageGet_,
 };
 
 function doGet(e) {
