@@ -23,8 +23,8 @@ export type WindowsHandle = { update(cal: Calendar): void; open(date: string): v
 
 type Deps = { loadImage(date: string): Promise<string>; seen: SeenStore; onOpened(day: OpenDay): void };
 
-/** Время раскрытия ставен до карточки, мс (совпадает с transition в scene.css). */
-export const OPEN_MS = 900;
+/** Через сколько после клика показать карточку, мс: створки распахнулись (1,5 с в scene.css) и картинка дня выскочила. */
+export const OPEN_MS = 1700;
 
 type Win = { date: string; button: HTMLButtonElement; inside: HTMLElement; pic: HTMLElement; day: PublicDay; picKey: string };
 
@@ -37,6 +37,7 @@ function span(className: string, parent: HTMLElement): HTMLSpanElement {
 
 export function mountWindows(scene: { under: HTMLElement; layer: HTMLElement }, deps: Deps): WindowsHandle {
   const touch = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
+  const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wins: Win[] = geometry.windows.map((g, i) => {
     const date = g.date;
     const inside = place(document.createElement('div'), { x: g.x - 3, y: g.y - 3, w: g.w + 6, h: g.h + 6 });
@@ -59,6 +60,7 @@ export function mountWindows(scene: { under: HTMLElement; layer: HTMLElement }, 
       const shutter = span(`win__shutter win__shutter--${side}`, button);
       shutter.style.backgroundImage = `url("${asset(g.wide ? `shutter-wide-${side}.webp` : `shutter-${color}-${side}.webp`)}")`;
       span('win__num', shutter).textContent = dayNumber(date);
+      span('win__shade', shutter);
     }
     span('win__glow', button);
     scene.layer.appendChild(button);
@@ -119,7 +121,7 @@ export function mountWindows(scene: { under: HTMLElement; layer: HTMLElement }, 
       win.button.classList.remove('win--opening');
       render(win);
       deps.onOpened(day);
-    }, OPEN_MS);
+    }, reducedMotion ? 350 : OPEN_MS);
   }
 
   return {
