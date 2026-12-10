@@ -1,25 +1,14 @@
-import type { AdminDay, Calendar, PublicDay } from '../shared/types';
-import { dayLabel, isAvailable } from '../shared/days';
+import type { AdminDay } from '../shared/types';
+import { dayLabel } from '../shared/days';
+import { publicCalendar } from '../shared/calendar';
 import { mountScene, showBubble } from '../scene/scene';
 import { mountWindows } from '../scene/windows';
 import { createSeenStore, memoryStorage } from '../scene/seen';
 import { openCard } from '../scene/card';
 import geometry from '../scene/geometry.json';
 
-/** Календарь, каким его увидят сотрудники в день `today`: те же правила, что у сервера (publicDay_ в Code.gs). */
-export function previewCalendar(days: AdminDay[], today: string): Calendar {
-  return {
-    today,
-    now: '',
-    days: days.map((d): PublicDay => {
-      if (!isAvailable(d.date, today, Boolean(d.title))) return { date: d.date, state: 'locked' };
-      return {
-        date: d.date, state: 'open', title: d.title, emoji: d.emoji, image: d.image, text: d.text,
-        task: d.taskOn && d.taskText ? d.taskText : null,
-      };
-    }),
-  };
-}
+/** Календарь «как в день …» — тот же расчёт, что у сервера. */
+export const previewCalendar = publicCalendar;
 
 /** Модальное окно со сценой «как в день …». Отметки «открыто» живут только в нём. */
 export function openPreview(days: AdminDay[], date: string, loadImage: (date: string) => Promise<string>): void {

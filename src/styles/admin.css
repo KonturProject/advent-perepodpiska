@@ -134,8 +134,8 @@ body.previewing { overflow: hidden; }
 .answer__name { font-weight: 800; }
 .answer__meta { font-size: 13.5px; color: #7a6656; }
 .answer__text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 380px; }
-.answer__photos { display: flex; gap: 6px; flex-wrap: wrap; min-width: 60px; }
-.answer__thumb { width: 64px; height: 64px; padding: 0; border: 1px solid #d8c3a0; border-radius: 8px; overflow: hidden; background: #efe4d0; cursor: zoom-in; font-size: 13px; }
+.answer__photos { min-width: 60px; }
+.answer__thumb { display: inline-block; vertical-align: top; margin: 0 6px 6px 0; width: 64px; height: 64px; padding: 0; border: 1px solid #d8c3a0; border-radius: 8px; overflow: hidden; background: #efe4d0; cursor: zoom-in; font-size: 13px; }
 .answer__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .answer__act { text-align: right; }
 
@@ -154,3 +154,8 @@ body.previewing { overflow: hidden; }
   .answer__text { max-width: none; }
   .answer__act { text-align: left; }
 }
+
+/* ---------- демо-админка ---------- */
+.login__demo { margin: -4px 0 0; padding: 6px 10px; border-radius: 10px; background: #fff0c8; color: #7a4a00; font-weight: 700; font-size: 14px; }
+body:has(.demo-bar) .admin-main { padding-bottom: 110px; }
+body:has(.demo-bar) .editor__actions { bottom: 58px; }

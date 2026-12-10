@@ -376,3 +376,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3770; }
   .mailbox--task .mailbox__letter, .letter-fly, .letter[open] { animation: none; }
   .mailbox__flag { transition: none; }
 }
+
+/* ---------- плашка демо-режима ---------- */
+.demo-bar {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 40; box-sizing: border-box; max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  padding: 7px 10px 7px 8px; border-radius: 14px; background: rgba(20, 22, 50, .82); color: #fff;
+  font: 600 14px/1.3 'Nunito Variable', 'Segoe UI', sans-serif; box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
+}
+.demo-bar__chip { padding: 3px 9px; border-radius: 999px; background: #ffd98a; color: #5b2416; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; font-size: 12px; }
+.demo-bar__text { color: #e4e6ff; }
+.demo-bar__day { display: inline-flex; align-items: center; gap: 6px; }
+.demo-bar select { padding: 4px 6px; border-radius: 8px; border: 0; font: inherit; color: #3a2418; background: #fff8ea; }
+.demo-bar__link { color: #ffd98a; font-weight: 800; text-decoration: none; }
+.demo-bar__link:hover { text-decoration: underline; }
+.demo-bar__reset { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .35); background: transparent; color: #fff; font: inherit; cursor: pointer; }
+.demo-bar__reset:hover { background: rgba(255, 255, 255, .12); }
+.demo-bar :focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+@media (max-width: 700px) { .demo-bar__text { display: none; } }

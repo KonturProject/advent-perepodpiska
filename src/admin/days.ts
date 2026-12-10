@@ -1,6 +1,6 @@
 import type { AdminDay, DayInput } from '../shared/types';
 import { DAYS, WEEKS, dayLabel, weekdayShort, weekLabel } from '../shared/days';
-import { api } from '../shared/api';
+import type { Api } from '../shared/api';
 import { compressImage } from '../shared/image';
 import { errorText, isAuthError } from './errors';
 import { openPreview } from './preview';
@@ -20,7 +20,7 @@ export function dayStatus(d: AdminDay, today: string): DayStatus {
   return { kind: 'locked', text: `закрыт до ${dayLabel(d.date)}${d.title ? '' : ' · не заполнен'}` };
 }
 
-type Ctx = { pin(): string; authLost(): void };
+type Ctx = { pin(): string; authLost(): void; api: Pick<Api, 'adminDays' | 'saveDay' | 'setDayImage' | 'adminImage'> };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -66,7 +66,7 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
     const key = `${date}:${d?.image ?? ''}`;
     let p = imageCache.get(key);
     if (!p) {
-      p = api.adminImage(ctx.pin(), date).catch((err) => {
+      p = ctx.api.adminImage(ctx.pin(), date).catch((err) => {
         imageCache.delete(key);
         throw err;
       });
@@ -194,7 +194,7 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
       try {
         const dataUrl = await compressImage(chosen, { maxSide: 512, type: 'image/webp', quality: 0.85 });
         imageStatus.textContent = 'Загружаю…';
-        const saved = await api.setDayImage(ctx.pin(), d.date, dataUrl);
+        const saved = await ctx.api.setDayImage(ctx.pin(), d.date, dataUrl);
         imageCache.set(`${saved.date}:${saved.image ?? ''}`, Promise.resolve(dataUrl));
         replaceDay(saved);
         if (current === d.date) showImage(dataUrl);
@@ -207,7 +207,7 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
     remove.addEventListener('click', async () => {
       remove.disabled = true;
       try {
-        const saved = await api.setDayImage(ctx.pin(), d.date, null);
+        const saved = await ctx.api.setDayImage(ctx.pin(), d.date, null);
         replaceDay(saved);
         if (current === d.date) showImage(null);
         imageStatus.className = 'status status--ok';
@@ -255,7 +255,7 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
       saveStatus.className = 'status';
       saveStatus.textContent = 'Сохраняю…';
       try {
-        const saved = await api.saveDay(ctx.pin(), input);
+        const saved = await ctx.api.saveDay(ctx.pin(), input);
         dirty = false;
         replaceDay(saved);
         const st = dayStatus(saved, today);
@@ -284,7 +284,7 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
     loadStatus.className = 'status';
     loadStatus.textContent = 'Загружаю дни…';
     try {
-      const res = await api.adminDays(ctx.pin());
+      const res = await ctx.api.adminDays(ctx.pin());
       days = res.days;
       today = res.today;
       loadStatus.textContent = '';

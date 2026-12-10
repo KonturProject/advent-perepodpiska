@@ -3,12 +3,16 @@ import '@fontsource/marck-script';
 import '@fontsource-variable/nunito';
 import '../styles/scene.css';
 import '../styles/admin.css';
-import { api } from '../shared/api';
+import { api as liveApi, type Api } from '../shared/api';
 import { errorText } from './errors';
 import { mountDays } from './days';
 import { mountAnswers } from './answers';
 
-const PIN_KEY = 'advent.pin';
+/** `admin.html?demo` — демо-админка поверх выдуманных праздников (src/shared/demo.ts). */
+const DEMO = new URLSearchParams(location.search).has('demo');
+/** У демо свой ключ: выдуманный PIN не должен мешать входу в настоящую админку. */
+const PIN_KEY = DEMO ? 'advent.demo.pin' : 'advent.pin';
+let api: Api = liveApi;
 
 function readPin(): string {
   try {
@@ -43,6 +47,7 @@ function showLogin(message = '') {
   el('div', 'login__icon', box, '🎄');
   el('h1', 'login__title', box, 'Админка календаря');
   el('p', 'login__sub', box, 'Новогодний движ в переподписке');
+  if (DEMO) el('p', 'login__demo', box, 'Демо: подойдёт любой PIN');
   const input = el('input', 'input', box);
   input.type = 'password';
   input.autocomplete = 'current-password';
@@ -103,7 +108,7 @@ function showShell() {
     showLogin();
   });
   const main = el('main', 'admin-main', app);
-  const days = mountDays(main, { pin: () => pin, authLost });
+  const days = mountDays(main, { pin: () => pin, authLost, api });
   const answers = mountAnswers(main, { pin: () => pin, authLost, titleOf: days.titleOf, api });
   answers.root.hidden = true;
   let answersLoaded = false;
@@ -122,5 +127,20 @@ function showShell() {
   days.reload();
 }
 
-if (pin) showShell();
-else showLogin();
+async function start() {
+  if (DEMO) {
+    const demo = await import('../shared/demo');
+    let storage: Storage;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = (await import('../scene/seen')).memoryStorage();
+    }
+    api = demo.createDemoApi({ today: demo.demoToday(location.search), storage });
+    (await import('../scene/demo-bar')).mountDemoBar(demo, { page: 'admin' });
+  }
+  if (pin) showShell();
+  else showLogin();
+}
+
+start();
