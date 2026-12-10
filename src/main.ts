@@ -2,17 +2,15 @@ import '@fontsource/ruslan-display';
 import '@fontsource/marck-script';
 import '@fontsource-variable/nunito';
 import './styles/scene.css';
-import { mountScene, showBubble } from './scene/scene';
+import { mountScene } from './scene/scene';
 import { mountWindows } from './scene/windows';
 import { openCard } from './scene/card';
+import { mountMailbox } from './scene/mailbox';
 import { createSeenStore, memoryStorage } from './scene/seen';
-import geometry from './scene/geometry.json';
 import { api } from './shared/api';
 import { DAYS, FIRST_DAY } from './shared/days';
 import type { Calendar, OpenDay } from './shared/types';
 
-/** Пока форма ящика не готова (Task 12), ящик только обещает. */
-const MAILBOX_READY = false;
 const REFRESH_MS = 5 * 60_000;
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MS = 30_000;
@@ -46,19 +44,13 @@ function loadImage(date: string): Promise<string> {
   return p;
 }
 
-function openMailbox(_date?: string) {
-  if (!MAILBOX_READY) {
-    const m = geometry.mailbox;
-    showBubble(scene.layer, m.x + m.w / 2, m.y - 10, 'Скоро здесь можно будет отправлять задания');
-  }
-}
-
 async function openDay(day: OpenDay) {
   const imageUrl = day.image ? await loadImage(day.date).catch(() => null) : null;
-  openCard(day, { imageUrl, onTask: openMailbox });
+  openCard(day, { imageUrl, onTask: (date) => mailbox.openForm(date) });
 }
 
 const windows = mountWindows(scene, { loadImage, seen, onOpened: openDay });
+const mailbox = mountMailbox(scene, { submit: (s) => api.submit(s), storage: localStore() });
 windows.update({ today: '', now: '', days: DAYS.map((date) => ({ date, state: 'locked' })) });
 
 function setNotice(text: string) {
@@ -79,6 +71,7 @@ async function refresh() {
     calendar = await api.calendar();
     failures = 0;
     windows.update(calendar);
+    mailbox.update(calendar);
     setNotice(calendar.today < FIRST_DAY ? 'Первое окошко откроется в понедельник, 14 декабря' : '');
     schedule(REFRESH_MS);
   } catch {
@@ -92,5 +85,3 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refresh();
 });
 refresh();
-
-scene.mailbox.addEventListener('click', () => openMailbox());

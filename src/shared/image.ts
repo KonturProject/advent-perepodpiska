@@ -29,6 +29,10 @@ export async function compressImage(
     canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new ImageReadError();
+    if (o.type === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect?.(0, 0, w, h);
+    }
     ctx.drawImage(bitmap, 0, 0, w, h);
     let url = canvas.toDataURL(o.type, o.quality);
     if (!url.startsWith(`data:${o.type}`)) {

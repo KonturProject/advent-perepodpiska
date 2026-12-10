@@ -246,3 +246,102 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3770; }
 @media (prefers-reduced-motion: reduce) {
   .card[open] { animation: none; }
 }
+
+/* ---------- почтовый ящик: маркер задания ---------- */
+.mailbox__flag { transform: rotate(78deg); }
+.mailbox--task .mailbox__flag { transform: rotate(-88deg); }
+.mailbox__letter { opacity: 0; pointer-events: none; transition: opacity .4s; }
+.mailbox--task .mailbox__letter { opacity: 1; animation: letter-hop 1.6s ease-in-out infinite; }
+@keyframes letter-hop {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  35% { transform: translateY(-16px) rotate(4deg); }
+  55% { transform: translateY(-4px) rotate(-2deg); }
+}
+.mailbox__tag {
+  position: absolute; left: 50%; top: 47%; transform: translateX(-50%); padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  background: var(--cream); color: #b0262b; font-size: 15px; font-weight: 800; box-shadow: 0 3px 8px rgba(20, 20, 60, .35);
+  opacity: 0; transition: opacity .4s; pointer-events: none;
+}
+.mailbox--task .mailbox__tag { opacity: 1; }
+.mailbox--task:hover .mailbox__box { filter: brightness(1.08); }
+.letter-fly { pointer-events: none; z-index: 15; animation: letter-in .8s cubic-bezier(.5, 0, .7, .4) forwards; }
+@keyframes letter-in {
+  0% { transform: translateY(-140px) scale(1.4) rotate(-10deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(0) scale(.2) rotate(0); opacity: 0; }
+}
+
+/* ---------- письмо: форма ответа ---------- */
+.letter { padding: 0; border: 0; background: none; width: min(520px, calc(100vw - 32px)); max-width: none; max-height: none; overflow: visible; color: var(--ink); }
+.letter::backdrop { background: rgba(18, 22, 58, .6); }
+.letter[open] { animation: card-in .25s ease-out both; }
+.letter__paper {
+  position: relative; box-sizing: border-box; max-height: calc(100vh - 40px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 30px 30px 24px; border-radius: 14px; display: flex; flex-direction: column; gap: 12px;
+  background:
+    repeating-linear-gradient(transparent 0 31px, rgba(43, 106, 216, .08) 31px 32px),
+    linear-gradient(#fffdf7, #fbf3e2);
+  border: 10px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #c8262c 0 14px, #fffdf7 14px 22px, #2b6ad8 22px 36px, #fffdf7 36px 44px) 10;
+  box-shadow: 0 26px 60px rgba(8, 10, 40, .6);
+  scrollbar-width: thin;
+}
+.letter__close {
+  position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  background: #f1e4cc; color: #8a1e22; font: 700 24px/1 'Nunito Variable', sans-serif;
+}
+.letter__close:hover { background: #ead6b2; }
+.letter__title { margin: 0; font-family: 'Ruslan Display', serif; font-weight: 400; font-size: 26px; color: #8a1e22; text-align: center; }
+.letter__sub { margin: -8px 0 4px; text-align: center; font-family: 'Marck Script', cursive; font-size: 21px; color: #b0262b; }
+.letter__field { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.letter__label { font-weight: 800; font-size: 15px; padding: 0; }
+.letter__input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #d8c3a0; border-radius: 10px; background: #fff;
+  color: inherit; font: 16px/1.4 'Nunito Variable', sans-serif;
+}
+.letter__area { resize: vertical; min-height: 84px; }
+.letter__input:focus-visible, .letter__send:focus-visible, .letter__close:focus-visible, .letter__radio input:focus-visible + span, .letter__add:focus-within { outline: 3px solid #2b6ad8; outline-offset: 2px; }
+.letter__task { margin-top: -6px; padding: 8px 12px; border-left: 4px solid #d9a33a; background: rgba(255, 236, 190, .55); border-radius: 0 10px 10px 0; font-size: 15px; line-height: 1.45; }
+.letter__task:empty { display: none; }
+.letter__task p { margin: 0 0 .4em; }
+.letter__task p:last-child { margin: 0; }
+.letter__radios { display: flex; gap: 8px; flex-wrap: wrap; }
+.letter__radio { display: inline-flex; cursor: pointer; }
+.letter__radio input { position: absolute; opacity: 0; pointer-events: none; }
+.letter__radio span { padding: 7px 14px; border-radius: 999px; border: 1px solid #d8c3a0; background: #fff; font-weight: 700; }
+.letter__radio input:checked + span { background: #c8262c; border-color: #8f171c; color: #fff; }
+.letter__error { color: #b3261e; font-size: 13.5px; font-weight: 700; }
+.letter__error:empty { display: none; }
+.letter__photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.letter__photo {
+  position: relative; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; background: #efe4d0;
+  display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: #7a6656;
+}
+.letter__photo img { width: 100%; height: 100%; object-fit: cover; }
+.letter__photo--bad { width: 200px; background: #fde6e4; color: #b3261e; font-weight: 700; font-size: 12.5px; line-height: 1.3; padding: 6px 28px 6px 10px; box-sizing: border-box; }
+.letter__photo-x {
+  position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(30, 20, 20, .65); color: #fff; font: 700 15px/1 'Nunito Variable', sans-serif;
+}
+.letter__add {
+  width: 96px; height: 96px; border-radius: 10px; border: 2px dashed #d9a33a; display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 13px; font-weight: 800; color: #8a5a10; cursor: pointer; background: rgba(255, 245, 220, .7); box-sizing: border-box; padding: 6px;
+}
+.letter__add[hidden] { display: none; }
+.letter__actions { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; }
+.letter__send {
+  padding: 12px 34px; border: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(#e0353b, #b51f25); color: #fff; font: 800 17px/1.2 'Nunito Variable', sans-serif;
+  box-shadow: 0 4px 0 #7d1418, 0 8px 18px rgba(120, 20, 20, .35);
+}
+.letter__send:disabled { opacity: .7; cursor: progress; }
+.letter__status { margin: 0; min-height: 1.2em; text-align: center; color: #b3261e; font-weight: 700; font-size: 14.5px; }
+
+@media (max-width: 520px) {
+  .letter__paper { padding: 26px 16px 18px; }
+  .letter__photo, .letter__add { width: 84px; height: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mailbox--task .mailbox__letter, .letter-fly, .letter[open] { animation: none; }
+  .mailbox__flag { transition: none; }
+}

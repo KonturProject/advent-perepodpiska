@@ -48,3 +48,15 @@ test('браузер не умеет webp (отдал png) — пробуем jp
   const url = await compressImage(blob, { maxSide: 512, type: 'image/webp', quality: 0.85, decode: async () => ({ width: 10, height: 10 }) as ImageBitmap });
   expect(url).toBe('data:image/jpeg;base64,CCCC');
 });
+
+test('JPEG рисуется на белом фоне: прозрачный PNG не станет чёрным', async () => {
+  const canvas = fakeCanvas();
+  const calls: string[] = [];
+  canvas.getContext = () => ({
+    set fillStyle(v: string) { calls.push(`fill:${v}`); },
+    fillRect: () => calls.push('fillRect'),
+    drawImage: () => calls.push('draw'),
+  }) as never;
+  await compressImage(blob, { maxSide: 512, type: 'image/jpeg', quality: 0.8, decode: async () => ({ width: 10, height: 10 }) as ImageBitmap });
+  expect(calls).toEqual(['fill:#ffffff', 'fillRect', 'draw']);
+});
