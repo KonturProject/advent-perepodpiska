@@ -1,1 +1,108 @@
-export {};
+import '@fontsource/ruslan-display';
+import '@fontsource/marck-script';
+import '@fontsource-variable/nunito';
+import '../styles/scene.css';
+import '../styles/admin.css';
+import { api } from '../shared/api';
+import { errorText } from './errors';
+import { mountDays } from './days';
+
+const PIN_KEY = 'advent.pin';
+
+function readPin(): string {
+  try {
+    return sessionStorage.getItem(PIN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+function writePin(pin: string | null) {
+  try {
+    if (pin) sessionStorage.setItem(PIN_KEY, pin);
+    else sessionStorage.removeItem(PIN_KEY);
+  } catch {
+    // приватный режим — PIN живёт только в памяти
+  }
+}
+
+const app = document.getElementById('app') as HTMLElement;
+let pin = readPin();
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  parent.appendChild(node);
+  return node;
+}
+
+function showLogin(message = '') {
+  app.replaceChildren();
+  const box = el('form', 'login', app);
+  el('div', 'login__icon', box, '🎄');
+  el('h1', 'login__title', box, 'Админка календаря');
+  el('p', 'login__sub', box, 'Новогодний движ в переподписке');
+  const input = el('input', 'input', box);
+  input.type = 'password';
+  input.autocomplete = 'current-password';
+  input.inputMode = 'numeric';
+  input.placeholder = 'PIN';
+  input.setAttribute('aria-label', 'PIN');
+  const btn = el('button', 'btn btn--primary', box, 'Войти');
+  btn.type = 'submit';
+  const status = el('p', message ? 'status status--error' : 'status', box, message);
+  input.focus();
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = input.value.trim();
+    if (!value || btn.disabled) return;
+    btn.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Проверяю…';
+    try {
+      await api.login(value);
+      pin = value;
+      writePin(pin);
+      showShell();
+    } catch (err) {
+      status.className = 'status status--error';
+      status.textContent = errorText(err);
+      btn.disabled = false;
+      input.select();
+    }
+  });
+}
+
+function authLost() {
+  pin = '';
+  writePin(null);
+  showLogin('PIN не подошёл — войдите снова.');
+}
+
+function showShell() {
+  app.replaceChildren();
+  const header = el('header', 'admin-head', app);
+  const brand = el('div', 'admin-head__brand', header);
+  el('span', 'admin-head__title', brand, 'Новогодний движ');
+  el('span', 'admin-head__sub', brand, 'админка календаря');
+  const nav = el('nav', 'tabs', header);
+  const daysTab = el('button', 'tabs__item tabs__item--on', nav, 'Дни');
+  daysTab.type = 'button';
+  const open = el('a', 'tabs__link', header, 'Открыть календарь ↗');
+  open.href = `./${location.search}`;
+  open.target = '_blank';
+  open.rel = 'noopener';
+  const logout = el('button', 'btn btn--ghost', header, 'Выйти');
+  logout.type = 'button';
+  logout.addEventListener('click', () => {
+    pin = '';
+    writePin(null);
+    showLogin();
+  });
+  const main = el('main', 'admin-main', app);
+  const days = mountDays(main, { pin: () => pin, authLost });
+  days.reload();
+}
+
+if (pin) showShell();
+else showLogin();
