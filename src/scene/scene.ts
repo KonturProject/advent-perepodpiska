@@ -60,7 +60,8 @@ export function showBubble(layer: HTMLElement, x: number, y: number, text: strin
 
 export function mountScene(host: HTMLElement): SceneHandle {
   const root = el('div', 'stage', host);
-  root.style.setProperty('--bg', `url("${asset('bg.webp')}")`);
+  // Полный адрес: url() внутри CSS-переменной браузер считает от файла стилей, а не от страницы.
+  root.style.setProperty('--bg', `url("${new URL(asset('bg.webp'), document.baseURI).href}")`);
   const scene = el('div', 'scene', root);
   img(asset('bg.webp'), 'scene__bg', scene, { x: 0, y: 0, w: geometry.scene.w, h: geometry.scene.h });
 
