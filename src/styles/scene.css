@@ -112,3 +112,83 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3770; }
   .snow, .smoke__puff, .snowman { animation: none !important; }
   .smoke__puff { opacity: 0; }
 }
+
+/* ---------- окна: интерьер и картинка дня под фасадом ---------- */
+.win-inside { overflow: hidden; border-radius: 4px; background: #4a2412; }
+.win-inside__room { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.win-pic { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.win-pic__emoji { font-size: 42px; line-height: 1; filter: drop-shadow(0 3px 4px rgba(90, 30, 0, .45)); }
+.win-inside--wide .win-pic__emoji { font-size: 52px; }
+.win-pic__img { max-width: 80%; max-height: 84%; object-fit: contain; border-radius: 6px; box-shadow: 0 4px 10px rgba(90, 30, 0, .4); }
+.win-inside--reveal .win-pic > * { animation: pic-pop .9s cubic-bezier(.2, 1.5, .4, 1) .15s both; }
+@keyframes pic-pop {
+  0% { transform: scale(0) rotate(-14deg); opacity: 0; }
+  45% { opacity: 1; }
+  70% { transform: scale(1.18) rotate(5deg); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* ---------- окна: ставни над фасадом ---------- */
+.win { padding: 0; margin: 0; border: 0; background: none; perspective: 520px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.win--wide { perspective: 1600px; }
+.win:disabled { cursor: default; }
+.win:focus-visible { outline: 3px solid var(--gold); outline-offset: 5px; border-radius: 6px; }
+.win__shutter {
+  position: absolute; top: 0; bottom: 0; width: 50%; overflow: hidden;
+  background-size: 100% 100%; background-repeat: no-repeat;
+  transition: transform .9s cubic-bezier(.2, .8, .2, 1); will-change: transform;
+}
+.win__shutter--l { left: 0; transform-origin: 0 50%; }
+.win__shutter--r { right: 0; transform-origin: 100% 50%; }
+.win--locked .win__shutter { filter: saturate(.85) brightness(.94); }
+.win__num {
+  position: absolute; top: 6%; bottom: 0; width: 200%; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-family: 'Ruslan Display', serif; font-size: 30px; color: var(--cream);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .45), 0 0 10px rgba(0, 0, 0, .3);
+}
+.win__shutter--l .win__num { left: 0; }
+.win__shutter--r .win__num { left: -100%; }
+.win--wide .win__num { font-size: 40px; }
+
+/* тёплый свет в щели у окна, которое можно открыть */
+.win__glow {
+  position: absolute; left: 50%; top: 14%; bottom: 8%; width: 4px; margin-left: -2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(255, 220, 140, 0), #ffd36b 30%, #ffe9a8 50%, #ffd36b 70%, rgba(255, 220, 140, 0));
+  box-shadow: 0 0 10px 3px rgba(255, 200, 90, .55); opacity: 0;
+}
+.win--ready .win__glow { animation: glow 2.8s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .35; } 50% { opacity: .95; } }
+
+/* ставни подёргиваются только у окна, которое можно открыть */
+.win--ready:hover .win__shutter--l, .win--hint .win__shutter--l { animation: jiggle-l 1.3s ease-in-out infinite; }
+.win--ready:hover .win__shutter--r, .win--hint .win__shutter--r { animation: jiggle-r 1.3s ease-in-out infinite; }
+.win--hint .win__shutter--l, .win--hint .win__shutter--r { animation-iteration-count: 2; animation-delay: 1s; }
+@keyframes jiggle-l {
+  0%, 40%, 100% { transform: rotateY(0); }
+  8% { transform: rotateY(-11deg); }
+  16% { transform: rotateY(-2deg); }
+  24% { transform: rotateY(-7deg); }
+  32% { transform: rotateY(0); }
+}
+@keyframes jiggle-r {
+  0%, 40%, 100% { transform: rotateY(0); }
+  8% { transform: rotateY(11deg); }
+  16% { transform: rotateY(2deg); }
+  24% { transform: rotateY(7deg); }
+  32% { transform: rotateY(0); }
+}
+
+/* раскрытие и уже открытые окна */
+.win--opening .win__shutter, .win--seen .win__shutter { animation: none !important; }
+.win--opening .win__shutter--l, .win--seen .win__shutter--l { transform: rotateY(-112deg); }
+.win--opening .win__shutter--r, .win--seen .win__shutter--r { transform: rotateY(112deg); }
+.win--opening .win__glow, .win--seen .win__glow { opacity: 0; animation: none; }
+.win__num { transition: opacity .3s; }
+.win--opening .win__num, .win--seen .win__num { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .win__shutter { transition-duration: .2s; }
+  .win--ready:hover .win__shutter, .win--hint .win__shutter, .win--ready .win__glow { animation: none !important; }
+  .win--ready .win__glow { opacity: .8; }
+  .win-inside--reveal .win-pic > * { animation: none; }
+}
