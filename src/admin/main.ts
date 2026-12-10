@@ -6,6 +6,7 @@ import '../styles/admin.css';
 import { api } from '../shared/api';
 import { errorText } from './errors';
 import { mountDays } from './days';
+import { mountAnswers } from './answers';
 
 const PIN_KEY = 'advent.pin';
 
@@ -88,6 +89,8 @@ function showShell() {
   const nav = el('nav', 'tabs', header);
   const daysTab = el('button', 'tabs__item tabs__item--on', nav, 'Дни');
   daysTab.type = 'button';
+  const answersTab = el('button', 'tabs__item', nav, 'Ответы');
+  answersTab.type = 'button';
   const open = el('a', 'tabs__link', header, 'Открыть календарь ↗');
   open.href = `./${location.search}`;
   open.target = '_blank';
@@ -101,6 +104,21 @@ function showShell() {
   });
   const main = el('main', 'admin-main', app);
   const days = mountDays(main, { pin: () => pin, authLost });
+  const answers = mountAnswers(main, { pin: () => pin, authLost, titleOf: days.titleOf, api });
+  answers.root.hidden = true;
+  let answersLoaded = false;
+  const show = (tab: 'days' | 'answers') => {
+    days.root.hidden = tab !== 'days';
+    answers.root.hidden = tab !== 'answers';
+    daysTab.classList.toggle('tabs__item--on', tab === 'days');
+    answersTab.classList.toggle('tabs__item--on', tab === 'answers');
+    if (tab === 'answers' && !answersLoaded) {
+      answersLoaded = true;
+      void answers.reload();
+    }
+  };
+  daysTab.addEventListener('click', () => show('days'));
+  answersTab.addEventListener('click', () => show('answers'));
   days.reload();
 }
 

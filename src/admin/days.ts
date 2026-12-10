@@ -297,5 +297,5 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
     }
   }
 
-  return { reload };
+  return { reload, root, titleOf: (date: string) => days.find((d) => d.date === date)?.title ?? '' };
 }
