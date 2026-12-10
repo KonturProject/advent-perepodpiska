@@ -1,0 +1,114 @@
+/* Сцена «Дом переподписки»: 1536×1024 единиц, вписана в окно через transform. Анимации — только transform и opacity. */
+:root {
+  --cream: #fff6e6;
+  --gold: #ffd98a;
+  --ink: #5b2416;
+  --red: #c8262c;
+  font-family: 'Nunito Variable', 'Segoe UI', system-ui, sans-serif;
+}
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3770; }
+
+.stage { position: fixed; inset: 0; overflow: hidden; }
+/* Поля вокруг сцены — размытый тот же фон: широкий экран не видит «рамок». */
+.stage::before {
+  content: ''; position: absolute; inset: -40px;
+  background: var(--bg) center / cover no-repeat;
+  filter: blur(24px) brightness(0.85);
+}
+
+.scene { position: absolute; left: 0; top: 0; width: 1536px; height: 1024px; transform-origin: 0 0; overflow: hidden; }
+.scene img, .scene > *, .scene__under > *, .scene__layer > * { position: absolute; }
+.scene img { user-select: none; -webkit-user-drag: none; }
+.scene__under, .scene__layer { inset: 0; }
+.scene__under { pointer-events: none; }
+.scene__layer { pointer-events: none; }
+.scene__layer > * { pointer-events: auto; }
+
+/* ---------- падающий снег ---------- */
+.snow { left: 0; top: -1024px; width: 1536px; height: 2048px; pointer-events: none; will-change: transform; }
+.snow--far {
+  background:
+    radial-gradient(circle, rgba(255,255,255,.85) 0 1.2px, transparent 2px) 0 0 / 72px 64px,
+    radial-gradient(circle, rgba(255,255,255,.6) 0 1px, transparent 1.6px) 30px 22px / 96px 88px;
+  opacity: .55;
+  animation: snow-fall 26s linear infinite;
+}
+.snow--near {
+  background:
+    radial-gradient(circle, rgba(255,255,255,.95) 0 2px, transparent 3px) 10px 40px / 160px 150px,
+    radial-gradient(circle, rgba(255,255,255,.8) 0 1.6px, transparent 2.6px) 90px 5px / 210px 190px;
+  opacity: .7;
+  animation: snow-fall 15s linear infinite;
+}
+@keyframes snow-fall { from { transform: translateY(0); } to { transform: translateY(1024px); } }
+
+/* ---------- дым из трубы ---------- */
+.smoke { width: 0; height: 0; pointer-events: none; }
+.smoke__puff {
+  position: absolute; left: -26px; top: -40px; width: 52px; height: 52px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(235,238,250,.85) 0%, rgba(225,230,245,.5) 45%, rgba(220,225,240,0) 70%);
+  opacity: 0; will-change: transform, opacity;
+  animation: smoke-rise 7.2s ease-out infinite;
+}
+@keyframes smoke-rise {
+  0%   { transform: translate(0, 0) scale(.35); opacity: 0; }
+  15%  { opacity: .75; }
+  60%  { opacity: .45; }
+  100% { transform: translate(46px, -150px) scale(1.9); opacity: 0; }
+}
+
+/* ---------- дом ---------- */
+.house-shadow { pointer-events: none; background: radial-gradient(ellipse at 50% 40%, rgba(40,40,80,.35), rgba(40,40,80,0) 70%); }
+.house { pointer-events: none; }
+.sign {
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-family: 'Ruslan Display', serif; font-size: 27px; letter-spacing: .5px; color: var(--cream);
+  text-shadow: 0 2px 0 rgba(90, 10, 10, .55), 0 0 12px rgba(255, 200, 150, .35);
+  white-space: nowrap;
+}
+
+/* ---------- снеговик ---------- */
+.snowman { transform-origin: 50% 100%; animation: breathe 3.6s ease-in-out infinite; will-change: transform; pointer-events: none; }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.994, 1.015); } }
+
+/* ---------- почтовый ящик ---------- */
+.mailbox { padding: 0; border: 0; background: none; cursor: pointer; }
+.mailbox:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; border-radius: 12px; }
+.mailbox__flag { transition: transform .7s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* ---------- облачко ---------- */
+.bubble {
+  transform: translate(-50%, -100%); padding: 10px 16px; max-width: 280px; border-radius: 16px;
+  background: var(--cream); color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.25; text-align: center;
+  box-shadow: 0 8px 24px rgba(20, 20, 60, .35); pointer-events: none; z-index: 20;
+  animation: bubble-in .35s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -9px; border: 9px solid transparent; border-bottom: 0; border-top-color: var(--cream); }
+.bubble--out { opacity: 0; transition: opacity .35s; }
+@keyframes bubble-in { from { opacity: 0; transform: translate(-50%, -80%) scale(.85); } to { opacity: 1; transform: translate(-50%, -100%) scale(1); } }
+
+/* ---------- заголовок и строка-подсказка ---------- */
+.title {
+  left: 0; right: 0; top: 14px; margin: 0; text-align: center; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; line-height: 1;
+}
+.title__main {
+  font-family: 'Ruslan Display', serif; font-weight: 400; font-size: 58px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--cream); text-shadow: 0 3px 0 #8a2a2f, 0 6px 18px rgba(40, 20, 70, .55), 0 0 28px rgba(255, 210, 150, .35);
+}
+.title__sub {
+  margin-top: -2px; font-family: 'Marck Script', cursive; font-size: 46px; color: var(--gold);
+  text-shadow: 0 2px 8px rgba(60, 20, 60, .6);
+}
+.notice {
+  left: 50%; top: 128px; margin: 0; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 19px; font-weight: 700; color: var(--cream); text-shadow: 0 2px 6px rgba(30, 20, 70, .8);
+  opacity: 0; transition: opacity .6s;
+}
+.notice--on { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .snow, .smoke__puff, .snowman { animation: none !important; }
+  .smoke__puff { opacity: 0; }
+}
