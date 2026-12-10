@@ -21,6 +21,11 @@ const DAY_IMAGE_MAX = 250000;
 /** CacheService хранит значение до 100 КБ; картинку дня держим там 6 часов. */
 const CACHE_VALUE_MAX = 100000;
 const CACHE_SEC = 21600;
+/** Письмо в ящик: фото уже сжаты страницей в JPEG; миниатюра живёт в ячейке листа (предел ячейки — 50 000 знаков). */
+const PHOTOS_MAX = 3;
+const PHOTO_FULL_MAX = 1500000;
+const PHOTO_THUMB_MAX = 45000;
+const SUBMIT_BODY_MAX = 5000000;
 
 /** Листы и колонки; первая строка — заголовок. Все ячейки текстовые ('@'), иначе «2026-12-14» станет датой. */
 const SHEETS = {
@@ -297,6 +302,84 @@ function adminImageAction_(body) {
   return { ok: true, dataUrl: dayImageDataUrl_(d) };
 }
 
+// ---------------------------------------------------------------- почтовый ящик
+
+function readAnswers_() {
+  return readRows_('Answers').map(function (r, i) {
+    let photoIds = [];
+    try {
+      photoIds = JSON.parse(r[7] || '[]');
+    } catch (err) {
+      photoIds = [];
+    }
+    return {
+      id: r[0], at: r[1], date: r[2], name: r[3], branch: r[4], group: r[5], text: r[6],
+      photoIds: photoIds, thumbs: [r[8], r[9], r[10]].filter(Boolean), hidden: r[11] === 'true', row: i + 2,
+    };
+  });
+}
+
+function publicAnswer_(a) {
+  return { id: a.id, at: a.at, date: a.date, name: a.name, branch: a.branch, group: a.group, text: a.text, thumbs: a.thumbs, photoIds: a.photoIds, hidden: a.hidden };
+}
+
+function submitAction_(body, raw) {
+  if (raw.length > SUBMIT_BODY_MAX) throw fail_('too_large');
+  if (DAYS.indexOf(body.date) < 0) throw fail_('bad_request');
+  const name = str_(body.name, LIMITS.name);
+  const group = str_(body.group, LIMITS.group);
+  const text = str_(body.text, LIMITS.answerText);
+  if (name.length < 2 || !group || BRANCHES.indexOf(body.branch) < 0) throw fail_('bad_request');
+  if (!Array.isArray(body.photos) || body.photos.length > PHOTOS_MAX) throw fail_('bad_request');
+  const photos = body.photos.map(function (p) {
+    if (!p || typeof p !== 'object') throw fail_('bad_request');
+    const full = parseDataUrl_(p.full, PHOTO_FULL_MAX, ['image/jpeg']);
+    parseDataUrl_(p.thumb, PHOTO_THUMB_MAX, ['image/jpeg']); // только проверка: миниатюра хранится строкой в ячейке
+    return { full: full, thumb: p.thumb };
+  });
+  if (!text && !photos.length) throw fail_('bad_request');
+  const d = findDay_(body.date);
+  if (!isAvailable_(d.date, today_(), d.title) || !d.taskOn || !d.taskText) throw fail_('task_closed');
+  const id = Utilities.getUuid();
+  const folder = photos.length ? answersFolder_() : null;
+  const photoIds = photos.map(function (p, i) {
+    return saveFile_(folder, p.full, 'answer-' + d.date + '-' + id + '-' + (i + 1));
+  });
+  return withLock_(function () {
+    const sheet = sheetFor_('Answers');
+    const row = Math.max(2, sheet.getLastRow() + 1);
+    const thumbs = photos.map(function (p) { return p.thumb; });
+    writeRow_('Answers', row, [id, nowIso_(), d.date, name, body.branch, group, text, JSON.stringify(photoIds), thumbs[0] || '', thumbs[1] || '', thumbs[2] || '', 'false']);
+    return { ok: true, id: id };
+  });
+}
+
+function answersAction_() {
+  const list = readAnswers_();
+  list.sort(function (a, b) {
+    if (a.at !== b.at) return a.at < b.at ? 1 : -1;
+    return b.row - a.row;
+  });
+  return { ok: true, answers: list.map(publicAnswer_) };
+}
+
+function answerPhotoAction_(body) {
+  if (typeof body.id !== 'string' || !body.id) throw fail_('bad_request');
+  const known = readAnswers_().some(function (a) { return a.photoIds.indexOf(body.id) >= 0; });
+  if (!known) throw fail_('not_found');
+  return { ok: true, dataUrl: fileDataUrl_(body.id) };
+}
+
+function hideAnswerAction_(body) {
+  if (typeof body.hidden !== 'boolean' || typeof body.id !== 'string') throw fail_('bad_request');
+  return withLock_(function () {
+    const a = readAnswers_().filter(function (x) { return x.id === body.id; })[0];
+    if (!a) throw fail_('not_found');
+    sheetFor_('Answers').getRange(a.row, 12, 1, 1).setNumberFormat('@').setValues([[body.hidden ? 'true' : 'false']]);
+    return { ok: true };
+  });
+}
+
 // ---------------------------------------------------------------- PIN и разбор запросов
 
 function checkPin_(pin) {
@@ -310,9 +393,14 @@ const ADMIN_ACTIONS = {
   saveDay: saveDayAction_,
   setDayImage: setDayImageAction_,
   adminImage: adminImageAction_,
+  answers: answersAction_,
+  answerPhoto: answerPhotoAction_,
+  hideAnswer: hideAnswerAction_,
 };
 
-const PUBLIC_ACTIONS = {};
+const PUBLIC_ACTIONS = {
+  submit: submitAction_,
+};
 
 function handlePost_(e) {
   const raw = e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '';
