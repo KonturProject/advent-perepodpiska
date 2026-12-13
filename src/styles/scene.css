@@ -110,7 +110,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3770; }
 
 /* Руководители групп гуляют по снегу (crowd.ts): шаг туда-обратно с передышкой, разворот на краях, прыжки. */
 .crowd { inset: 0; z-index: 0; pointer-events: none; }
-.walker { animation: walker-walk linear infinite; will-change: transform; }
+.walker { position: absolute; animation: walker-walk linear infinite; will-change: transform; }
 .walker__face { position: absolute; inset: 0; animation: walker-face step-end infinite; }
 .walker__shadow {
   position: absolute; left: 14%; right: 14%; bottom: -3%; height: 9%; border-radius: 50%;
