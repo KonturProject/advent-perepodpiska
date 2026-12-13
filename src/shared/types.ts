@@ -8,7 +8,8 @@ export type PublicDay = LockedDay | OpenDay;
 export type Calendar = { today: string; now: string; days: PublicDay[] };
 
 export type DayInput = { date: string; title: string; emoji: string; text: string; taskOn: boolean; taskText: string };
-export type AdminDay = DayInput & { image: string | null; updatedAt: string; open: boolean };
+/** `manualOpen` — координатор открыл день раньше срока; `open` — день виден всем (наступил или открыт вручную). */
+export type AdminDay = DayInput & { image: string | null; updatedAt: string; manualOpen: boolean; open: boolean };
 
 export type Photo = { full: string; thumb: string };
 export type Submission = { date: string; name: string; branch: Branch; group: string; text: string; photos: Photo[] };

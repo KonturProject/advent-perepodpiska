@@ -87,6 +87,9 @@ body.previewing { overflow: hidden; }
 .editor__title { margin: 0; font-family: 'Ruslan Display', serif; font-weight: 400; font-size: 26px; color: #8a1e22; }
 .editor__actions { display: flex; align-items: center; gap: 14px; position: sticky; bottom: 0; padding: 12px 0 2px; background: linear-gradient(rgba(255, 250, 241, 0), #fffaf1 35%); }
 .field { display: flex; flex-direction: column; gap: 6px; }
+.manual { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 14px; border: 1px dashed #d9c9b0; border-radius: 12px; background: #fffaf1; }
+.manual__btn--on { background: #ece6dc; }
+.manual__note { color: #6b5a4a; font-size: 13.5px; flex: 1 1 260px; }
 .field__label { font-weight: 800; }
 .field__hint { margin-top: -4px; font-size: 13.5px; color: #8a7362; }
 .palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }

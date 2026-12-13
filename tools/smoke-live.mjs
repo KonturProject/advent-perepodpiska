@@ -45,7 +45,7 @@ export async function smoke(url, { fetchFn = fetch } = {}) {
           open++;
           const extra = keys.filter((k) => !OPEN_KEYS.includes(k));
           if (extra.length) failures.push(`открытый день ${d.date} отдаёт лишнее: ${extra.join(', ')}`);
-          if (d.date > c.today) failures.push(`день ${d.date} открыт раньше срока (сегодня ${c.today})`);
+          if (d.date > c.today) warnings.push(`день ${d.date} открыт раньше срока (сегодня ${c.today}): так бывает, если координатор открыл его вручную`);
         } else {
           failures.push(`день ${d.date}: неизвестное состояние ${d.state}`);
         }

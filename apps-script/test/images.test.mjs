@@ -74,3 +74,12 @@ describe('картинка дня', () => {
     expect(b.get({ action: 'image', date: '2026-12-19' })).toEqual({ ok: false, error: 'bad_request' });
   });
 });
+
+test('картинка дня, открытого вручную, отдаётся всем', () => {
+  const b = setupBackend();
+  b.post({ action: 'saveDay', pin: PIN, date: '2026-12-17', title: 'Четверг', emoji: '', text: '', taskOn: false, taskText: '' });
+  b.post({ action: 'setDayImage', pin: PIN, date: '2026-12-17', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+  expect(b.get({ action: 'image', date: '2026-12-17' })).toEqual({ ok: false, error: 'locked' });
+  b.post({ action: 'setManualOpen', pin: PIN, date: '2026-12-17', open: true });
+  expect(b.get({ action: 'image', date: '2026-12-17' })).toEqual({ ok: true, dataUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+});

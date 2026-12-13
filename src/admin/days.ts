@@ -15,12 +15,12 @@ export const EMOJI = [
 export type DayStatus = { kind: 'open' | 'locked' | 'warn'; text: string };
 
 export function dayStatus(d: AdminDay, today: string): DayStatus {
-  if (d.open) return { kind: 'open', text: 'открыт' };
+  if (d.open) return { kind: 'open', text: d.manualOpen && d.date > today ? 'открыт вручную' : 'открыт' };
   if (d.date <= today && !d.title) return { kind: 'warn', text: '⚠ дата наступила, но не заполнен' };
   return { kind: 'locked', text: `закрыт до ${dayLabel(d.date)}${d.title ? '' : ' · не заполнен'}` };
 }
 
-type Ctx = { pin(): string; authLost(): void; api: Pick<Api, 'adminDays' | 'saveDay' | 'setDayImage' | 'adminImage'> };
+type Ctx = { pin(): string; authLost(): void; api: Pick<Api, 'adminDays' | 'saveDay' | 'setManualOpen' | 'setDayImage' | 'adminImage'> };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -122,7 +122,61 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
     const status = dayStatus(d, today);
     const head = el('div', 'editor__head', editor);
     el('h2', 'editor__title', head, `${weekdayShort(d.date)}, ${dayLabel(d.date)}`);
-    el('span', `chip chip--${status.kind}`, head, status.text);
+    const chip = el('span', `chip chip--${status.kind}`, head, status.text);
+    const showStatus = (x: AdminDay) => {
+      const st = dayStatus(x, today);
+      chip.className = `chip chip--${st.kind}`;
+      chip.textContent = st.text;
+    };
+
+    // Запасной выход на день запуска: открыть день у всех раньше срока или вернуть по расписанию.
+    let paintManual: (x: AdminDay) => void = () => {};
+    if (d.date > today) {
+      const manual = el('div', 'manual', editor);
+      const btn = el('button', 'btn manual__btn', manual);
+      btn.type = 'button';
+      const note = el('span', 'manual__note', manual);
+      const manualStatus = el('span', 'status', manual);
+      paintManual = (x) => {
+        btn.textContent = x.manualOpen ? '🔒 Вернуть по расписанию' : '🔓 Открыть сейчас для всех';
+        btn.classList.toggle('manual__btn--on', x.manualOpen);
+        btn.disabled = !x.manualOpen && !x.title;
+        note.textContent = x.manualOpen
+          ? 'Открыт раньше срока: сотрудники уже видят этот день.'
+          : x.title
+            ? `Если что-то пошло не так — откройте день сразу, не дожидаясь ${dayLabel(x.date)}.`
+            : 'Чтобы открыть раньше срока, сначала впишите и сохраните название.';
+      };
+      paintManual(d);
+      btn.addEventListener('click', async () => {
+        const now = days.find((x) => x.date === d.date)!;
+        if (dirty) {
+          manualStatus.className = 'status status--error';
+          manualStatus.textContent = 'Сначала сохраните изменения дня.';
+          return;
+        }
+        const open = !now.manualOpen;
+        const question = open
+          ? `Открыть «${now.title}» (${dayLabel(now.date)}) для всех прямо сейчас? Страницы сотрудников обновятся сами в течение 5 минут.`
+          : `Вернуть ${dayLabel(now.date)} по расписанию? Окошко снова закроется до ${dayLabel(now.date)}.`;
+        if (!window.confirm(question)) return;
+        btn.disabled = true;
+        manualStatus.className = 'status';
+        manualStatus.textContent = open ? 'Открываю…' : 'Закрываю…';
+        try {
+          const saved = await ctx.api.setManualOpen(ctx.pin(), now.date, open);
+          replaceDay(saved);
+          if (current !== saved.date) return;
+          showStatus(saved);
+          paintManual(saved);
+          manualStatus.className = 'status status--ok';
+          manualStatus.textContent = `${open ? 'Открыт для всех' : 'Вернули по расписанию'} ✓ ${time()}`;
+        } catch (err) {
+          fail(err, manualStatus);
+          paintManual(days.find((x) => x.date === d.date)!);
+        }
+      });
+    }
 
     const titleField = field(editor, 'Название праздника', 'Без названия окошко не откроется.');
     const title = el('input', 'input', titleField);
@@ -258,9 +312,8 @@ export function mountDays(host: HTMLElement, ctx: Ctx) {
         const saved = await ctx.api.saveDay(ctx.pin(), input);
         dirty = false;
         replaceDay(saved);
-        const st = dayStatus(saved, today);
-        head.querySelector('.chip')!.className = `chip chip--${st.kind}`;
-        head.querySelector('.chip')!.textContent = st.text;
+        showStatus(saved);
+        paintManual(saved);
         saveStatus.className = 'status status--ok';
         saveStatus.textContent = `Сохранено ✓ ${time()}`;
       } catch (err) {

@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 
 JOB_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
+MODEL_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -127,6 +128,9 @@ def validate_request(request, project):
     prompt = request.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Request needs a nonempty prompt.")
+    model = request.get("model")
+    if model is not None and (not isinstance(model, str) or not MODEL_ID.fullmatch(model)):
+        raise ValueError("model must be a Codex model slug such as gpt-6.2-sol.")
     references = request.get("references", [])
     if not isinstance(references, list):
         raise ValueError("references must be an array of project-relative file paths.")
@@ -276,7 +280,9 @@ def run_job(project, request_file, timeout):
         environment = codex_environment()
         if not chatgpt_login(launcher, environment):
             raise ValueError("This workflow requires saved ChatGPT sign-in. Check codex login; API authentication is not used.")
-        command = launcher + ["--ask-for-approval", "never", "exec", "--sandbox", "workspace-write",
+        # Optional "model" in the request overrides the user's Codex default for this job only.
+        model = ["--model", request["model"]] if request.get("model") else []
+        command = launcher + ["--ask-for-approval", "never", "exec", *model, "--sandbox", "workspace-write",
                                     "--json", "--color", "never", "--cd", str(workspace),
                                     "--skip-git-repo-check", "--output-last-message", str(job / "result.txt"), "-"]
         # Prompt contents travel on stdin, never through a shell or command-line interpolation.

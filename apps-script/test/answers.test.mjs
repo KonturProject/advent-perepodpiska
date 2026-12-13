@@ -103,3 +103,11 @@ describe('почтовый ящик', () => {
     expect(admin(b, 'answers').answers[0].name).toBe('<img src=x onerror=alert(1)>');
   });
 });
+
+test('на день, открытый вручную, письмо принимается', () => {
+  const b = setupBackend();
+  b.post({ action: 'saveDay', pin: PIN, date: '2026-12-18', title: 'Пятница', emoji: '', text: '', taskOn: true, taskText: 'Пришлите ID' });
+  expect(b.post(letter({ date: '2026-12-18' }))).toEqual({ ok: false, error: 'task_closed' });
+  b.post({ action: 'setManualOpen', pin: PIN, date: '2026-12-18', open: true });
+  expect(b.post(letter({ date: '2026-12-18' })).ok).toBe(true);
+});

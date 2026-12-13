@@ -8,7 +8,8 @@ import { openCard } from './scene/card';
 import { mountMailbox } from './scene/mailbox';
 import { createSeenStore, memoryStorage } from './scene/seen';
 import { api as liveApi, type Api } from './shared/api';
-import { DAYS, FIRST_DAY } from './shared/days';
+import { DAYS } from './shared/days';
+import { startNotice } from './shared/calendar';
 import type { Calendar, OpenDay } from './shared/types';
 
 const REFRESH_MS = 5 * 60_000;
@@ -82,7 +83,7 @@ async function start() {
       failures = 0;
       windows.update(calendar);
       mailbox.update(calendar);
-      setNotice(calendar.today < FIRST_DAY ? 'Первое окошко откроется в понедельник, 14 декабря' : '');
+      setNotice(startNotice(calendar));
       schedule(REFRESH_MS);
     } catch {
       failures++;

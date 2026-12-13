@@ -38,7 +38,7 @@ export function weekLabel(i: 0 | 1 | 2): string {
   return `${dayNumber(week[0])}–${dayNumber(week[week.length - 1])} декабря`;
 }
 
-/** Окно доступно, когда его день наступил по Москве (решает сервер) и координатор вписал название. */
-export function isAvailable(date: string, today: string, filled: boolean): boolean {
-  return filled && date <= today;
+/** Окно доступно, когда координатор вписал название и день наступил по Москве (решает сервер) или открыт вручную. */
+export function isAvailable(date: string, today: string, filled: boolean, manualOpen = false): boolean {
+  return filled && (date <= today || manualOpen);
 }

@@ -1,6 +1,7 @@
 /**
  * Сервер адвент-календаря «Новогодний движ в переподписке»: Google Apps Script + Google Таблица + папка на Диске.
  * «Сегодня» считается по Москве. Содержимое закрытых дней (название, эмодзи, картинка, текст, задание) наружу не уходит.
+ * Координатор может открыть день раньше срока вручную (setManualOpen) — для всех сразу.
  * GET: ?action=calendar | ?action=image&date=. POST: JSON как text/plain, админ-действия — с PIN в теле.
  * Ответ: { ok: true, … } или { ok: false, error: 'invalid_pin' | 'bad_request' | 'locked' | 'not_found' | 'task_closed'
  * | 'too_large' | 'title_required' | 'server_error' }. Развёртывание — apps-script/README.md, тесты — apps-script/test/.
@@ -29,7 +30,7 @@ const SUBMIT_BODY_MAX = 5000000;
 
 /** Листы и колонки; первая строка — заголовок. Все ячейки текстовые ('@'), иначе «2026-12-14» станет датой. */
 const SHEETS = {
-  Days: ['date', 'title', 'emoji', 'imageId', 'imageVersion', 'text', 'taskOn', 'taskText', 'updatedAt'],
+  Days: ['date', 'title', 'emoji', 'imageId', 'imageVersion', 'text', 'taskOn', 'taskText', 'updatedAt', 'manualOpen'],
   Answers: ['id', 'at', 'date', 'name', 'branch', 'group', 'text', 'photoIds', 'thumb1', 'thumb2', 'thumb3', 'hidden'],
 };
 
@@ -73,9 +74,9 @@ function nowIso_() {
   return Utilities.formatDate(new Date(), TIME_ZONE, "yyyy-MM-dd'T'HH:mm:ss'+03:00'");
 }
 
-/** Окно доступно, когда его день наступил по Москве и у дня есть название. */
-function isAvailable_(date, today, filled) {
-  return Boolean(filled) && date <= today;
+/** Окно доступно, когда у дня есть название и его день наступил по Москве или координатор открыл его вручную. */
+function isAvailable_(date, today, filled, manualOpen) {
+  return Boolean(filled) && (date <= today || Boolean(manualOpen));
 }
 
 /** Строка из тела запроса: обрезана по краям, не длиннее max; иначе bad_request. */
@@ -97,15 +98,21 @@ function spreadsheet_() {
 
 function sheetFor_(name) {
   const ss = spreadsheet_();
+  const header = SHEETS[name];
   let sheet = ss.getSheetByName(name);
   if (!sheet) {
     sheet = ss.insertSheet(name);
-    const header = SHEETS[name];
-    sheet.getRange(1, 1, 1, header.length).setNumberFormat('@').setValues([header]);
-    sheet.getRange(1, 1, 1, header.length).setFontWeight('bold');
+    writeHeader_(sheet, header);
     sheet.setFrozenRows(1);
+  } else if (sheet.getRange(1, header.length, 1, 1).getValues()[0][0] !== header[header.length - 1]) {
+    writeHeader_(sheet, header); // в живой лист добавили колонку в конце
   }
   return sheet;
+}
+
+function writeHeader_(sheet, header) {
+  sheet.getRange(1, 1, 1, header.length).setNumberFormat('@').setValues([header]);
+  sheet.getRange(1, 1, 1, header.length).setFontWeight('bold');
 }
 
 /** Строки данных листа (без заголовка), все значения — строки. */
@@ -128,7 +135,7 @@ function writeRow_(name, rowIndex, values) {
 // ---------------------------------------------------------------- дни
 
 function emptyDay_(date) {
-  return { date: date, title: '', emoji: '', imageId: '', imageVersion: '', text: '', taskOn: false, taskText: '', updatedAt: '', row: 0 };
+  return { date: date, title: '', emoji: '', imageId: '', imageVersion: '', text: '', taskOn: false, taskText: '', updatedAt: '', manualOpen: false, row: 0 };
 }
 
 /** Все 12 дней по порядку; строки листа сопоставляются по дате, недостающие дни пустые. */
@@ -137,7 +144,7 @@ function readDays_() {
   readRows_('Days').forEach(function (r, i) {
     byDate[r[0]] = {
       date: r[0], title: r[1], emoji: r[2], imageId: r[3], imageVersion: r[4], text: r[5],
-      taskOn: r[6] === 'true', taskText: r[7], updatedAt: r[8], row: i + 2,
+      taskOn: r[6] === 'true', taskText: r[7], updatedAt: r[8], manualOpen: r[9] === 'true', row: i + 2,
     };
   });
   return DAYS.map(function (date) { return byDate[date] || emptyDay_(date); });
@@ -151,12 +158,16 @@ function findDay_(date) {
 function writeDay_(d) {
   let row = d.row;
   if (!row) row = Math.max(2, sheetFor_('Days').getLastRow() + 1);
-  writeRow_('Days', row, [d.date, d.title, d.emoji, d.imageId, d.imageVersion, d.text, d.taskOn ? 'true' : 'false', d.taskText, d.updatedAt]);
+  writeRow_('Days', row, [d.date, d.title, d.emoji, d.imageId, d.imageVersion, d.text, d.taskOn ? 'true' : 'false', d.taskText, d.updatedAt, d.manualOpen ? 'true' : 'false']);
   d.row = row;
 }
 
+function isDayOpen_(d, today) {
+  return isAvailable_(d.date, today, d.title, d.manualOpen);
+}
+
 function publicDay_(d, today) {
-  if (!isAvailable_(d.date, today, d.title)) return { date: d.date, state: 'locked' };
+  if (!isDayOpen_(d, today)) return { date: d.date, state: 'locked' };
   return {
     date: d.date,
     state: 'open',
@@ -171,7 +182,7 @@ function publicDay_(d, today) {
 function adminDay_(d, today) {
   return {
     date: d.date, title: d.title, emoji: d.emoji, text: d.text, taskOn: d.taskOn, taskText: d.taskText,
-    image: d.imageId ? d.imageVersion : null, updatedAt: d.updatedAt, open: isAvailable_(d.date, today, d.title),
+    image: d.imageId ? d.imageVersion : null, updatedAt: d.updatedAt, manualOpen: d.manualOpen, open: isDayOpen_(d, today),
   };
 }
 
@@ -194,7 +205,7 @@ function saveDayAction_(body) {
   return withLock_(function () {
     const today = today_();
     const d = findDay_(body.date);
-    if (!title && isAvailable_(d.date, today, d.title)) throw fail_('title_required');
+    if (!title && isDayOpen_(d, today)) throw fail_('title_required');
     d.title = title;
     d.emoji = emoji;
     d.text = text;
@@ -203,6 +214,19 @@ function saveDayAction_(body) {
     d.updatedAt = nowIso_();
     writeDay_(d);
     return { ok: true, day: adminDay_(d, today) };
+  });
+}
+
+/** Открыть день раньше срока для всех (open: true) или вернуть обычное расписание (false). Без названия не открывается. */
+function setManualOpenAction_(body) {
+  if (typeof body.open !== 'boolean') throw fail_('bad_request');
+  return withLock_(function () {
+    const d = findDay_(body.date);
+    if (body.open && !d.title) throw fail_('title_required');
+    d.manualOpen = body.open;
+    d.updatedAt = nowIso_();
+    writeDay_(d);
+    return { ok: true, day: adminDay_(d, today_()) };
   });
 }
 
@@ -273,7 +297,7 @@ function dayImageDataUrl_(d) {
 
 function imageGet_(params) {
   const d = findDay_(params.date);
-  if (!isAvailable_(d.date, today_(), d.title)) throw fail_('locked');
+  if (!isDayOpen_(d, today_())) throw fail_('locked');
   if (!d.imageId) throw fail_('not_found');
   return { ok: true, dataUrl: dayImageDataUrl_(d) };
 }
@@ -339,7 +363,7 @@ function submitAction_(body, raw) {
   });
   if (!text && !photos.length) throw fail_('bad_request');
   const d = findDay_(body.date);
-  if (!isAvailable_(d.date, today_(), d.title) || !d.taskOn || !d.taskText) throw fail_('task_closed');
+  if (!isDayOpen_(d, today_()) || !d.taskOn || !d.taskText) throw fail_('task_closed');
   const id = Utilities.getUuid();
   const folder = photos.length ? answersFolder_() : null;
   const photoIds = photos.map(function (p, i) {
@@ -391,6 +415,7 @@ const ADMIN_ACTIONS = {
   login: function () { return { ok: true }; },
   adminDays: adminDaysAction_,
   saveDay: saveDayAction_,
+  setManualOpen: setManualOpenAction_,
   setDayImage: setDayImageAction_,
   adminImage: adminImageAction_,
   answers: answersAction_,

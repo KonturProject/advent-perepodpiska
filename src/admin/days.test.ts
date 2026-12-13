@@ -6,11 +6,15 @@ import { ImageReadError } from '../shared/image';
 import type { AdminDay } from '../shared/types';
 
 const admin = (date: string, extra: Partial<AdminDay> = {}): AdminDay => ({
-  date, title: 'Праздник', emoji: '🎄', text: '', taskOn: false, taskText: '', image: null, updatedAt: '', open: false, ...extra,
+  date, title: 'Праздник', emoji: '🎄', text: '', taskOn: false, taskText: '', image: null, updatedAt: '', open: false, manualOpen: false, ...extra,
 });
 
 test('открытый день', () => {
   expect(dayStatus(admin('2026-12-14', { open: true }), '2026-12-16')).toEqual({ kind: 'open', text: 'открыт' });
+});
+
+test('будущий день, открытый вручную', () => {
+  expect(dayStatus(admin('2026-12-17', { open: true, manualOpen: true }), '2026-12-16')).toEqual({ kind: 'open', text: 'открыт вручную' });
 });
 
 test('будущий день', () => {

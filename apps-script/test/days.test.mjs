@@ -119,3 +119,70 @@ describe('админка', () => {
     expect(b.post({ action: 'dropTables', pin: PIN })).toEqual({ ok: false, error: 'bad_request' });
   });
 });
+
+describe('ручное открытие', () => {
+  test('будущий день, открытый вручную, виден всем со всем содержимым', () => {
+    const b = setupBackend();
+    admin(b, 'saveDay', day('2026-12-17', { taskOn: true, taskText: 'Пришлите фото' }));
+    const r = admin(b, 'setManualOpen', { date: '2026-12-17', open: true });
+    expect(r.ok).toBe(true);
+    expect(r.day).toMatchObject({ date: '2026-12-17', manualOpen: true, open: true });
+    expect(find(b.get(), '2026-12-17')).toEqual({
+      date: '2026-12-17', state: 'open', title: 'Вкусная пятница', emoji: '🍪', image: null, text: 'Несём пироги', task: 'Пришлите фото',
+    });
+    expect(admin(b, 'adminDays').days[3]).toMatchObject({ date: '2026-12-17', manualOpen: true, open: true });
+  });
+
+  test('день без названия вручную не открыть', () => {
+    const b = setupBackend();
+    expect(admin(b, 'setManualOpen', { date: '2026-12-18', open: true })).toEqual({ ok: false, error: 'title_required' });
+    expect(find(b.get(), '2026-12-18')).toEqual({ date: '2026-12-18', state: 'locked' });
+  });
+
+  test('ручное открытие можно снять — день снова закрыт и ничего не рассказывает', () => {
+    const b = setupBackend();
+    admin(b, 'saveDay', day('2026-12-17', { title: 'Секретный четверг' }));
+    admin(b, 'setManualOpen', { date: '2026-12-17', open: true });
+    const r = admin(b, 'setManualOpen', { date: '2026-12-17', open: false });
+    expect(r.day).toMatchObject({ manualOpen: false, open: false });
+    expect(find(b.get(), '2026-12-17')).toEqual({ date: '2026-12-17', state: 'locked' });
+    expect(JSON.stringify(b.get())).not.toContain('Секретный');
+  });
+
+  test('у открытого вручную дня нельзя стереть название', () => {
+    const b = setupBackend();
+    admin(b, 'saveDay', day('2026-12-22'));
+    admin(b, 'setManualOpen', { date: '2026-12-22', open: true });
+    expect(admin(b, 'saveDay', day('2026-12-22', { title: '' }))).toEqual({ ok: false, error: 'title_required' });
+  });
+
+  test('правка дня не снимает ручное открытие', () => {
+    const b = setupBackend();
+    admin(b, 'saveDay', day('2026-12-22'));
+    admin(b, 'setManualOpen', { date: '2026-12-22', open: true });
+    admin(b, 'saveDay', day('2026-12-22', { title: 'Новое название' }));
+    expect(find(b.get(), '2026-12-22')).toMatchObject({ state: 'open', title: 'Новое название' });
+  });
+
+  test('кривые запросы ручного открытия отклоняются, чужой PIN не пускает', () => {
+    const b = setupBackend();
+    admin(b, 'saveDay', day('2026-12-17'));
+    expect(admin(b, 'setManualOpen', { date: '2026-12-19', open: true }).error).toBe('bad_request');
+    expect(admin(b, 'setManualOpen', { date: '2026-12-17', open: 'yes' }).error).toBe('bad_request');
+    expect(b.post({ action: 'setManualOpen', pin: '000000', date: '2026-12-17', open: true })).toEqual({ ok: false, error: 'invalid_pin' });
+    expect(find(b.get(), '2026-12-17').state).toBe('locked');
+  });
+
+  test('живой лист без новой колонки: заголовок дописывается, старые дни читаются', () => {
+    const b = setupBackend();
+    admin(b, 'saveDay', day('2026-12-14'));
+    admin(b, 'saveDay', day('2026-12-17'));
+    const sheet = b.sheet('Days');
+    for (const row of sheet.rows) row.length = 9; // так лист выглядел до ручного открытия
+    expect(find(b.get(), '2026-12-14').state).toBe('open');
+    expect(find(b.get(), '2026-12-17').state).toBe('locked');
+    expect(admin(b, 'setManualOpen', { date: '2026-12-17', open: true }).ok).toBe(true);
+    expect(sheet.rows[0][9]).toBe('manualOpen');
+    expect(find(b.get(), '2026-12-17').state).toBe('open');
+  });
+});

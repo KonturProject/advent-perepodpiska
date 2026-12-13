@@ -76,3 +76,18 @@ test('картинка дня в демо-админке', async () => {
   expect(await api.image('2026-12-14')).toBe('data:image/webp;base64,AAAA');
   expect(await api.adminImage('x', '2026-12-14')).toBe('data:image/webp;base64,AAAA');
 });
+
+test('демо: координатор открывает будущий день вручную и закрывает обратно', async () => {
+  const storage = memoryStorage();
+  const api = make('2026-12-18', storage);
+  expect(await api.setManualOpen('1', '2026-12-21', true)).toMatchObject({ manualOpen: true, open: true });
+  expect((await make('2026-12-18', storage).calendar()).days[5]).toMatchObject({ date: '2026-12-21', state: 'open' });
+  await api.setManualOpen('1', '2026-12-21', false);
+  expect((await api.calendar()).days[5]).toEqual({ date: '2026-12-21', state: 'locked' });
+});
+
+test('демо: день без названия вручную не открыть', async () => {
+  const api = make();
+  await api.saveDay('1', { date: '2026-12-22', title: '', emoji: '', text: '', taskOn: false, taskText: '' });
+  expect(await code(api.setManualOpen('1', '2026-12-22', true))).toBe('title_required');
+});

@@ -31,6 +31,8 @@ export type Api = {
   login(pin: string): Promise<void>;
   adminDays(pin: string): Promise<{ today: string; days: AdminDay[] }>;
   saveDay(pin: string, d: DayInput): Promise<AdminDay>;
+  /** Открыть день раньше срока для всех (`open: true`) или вернуть по расписанию. */
+  setManualOpen(pin: string, date: string, open: boolean): Promise<AdminDay>;
   setDayImage(pin: string, date: string, dataUrl: string | null): Promise<AdminDay>;
   adminImage(pin: string, date: string): Promise<string>;
   answers(pin: string): Promise<Answer[]>;
@@ -89,6 +91,7 @@ export function createApi(o: { url: () => string; fetchFn?: typeof fetch; timeou
       return { today: r.today as string, days: r.days as AdminDay[] };
     },
     saveDay: async (pin, d) => (await post('saveDay', { pin, ...d })).day as AdminDay,
+    setManualOpen: async (pin, date, open) => (await post('setManualOpen', { pin, date, open })).day as AdminDay,
     setDayImage: async (pin, date, dataUrl) => (await post('setDayImage', { pin, date, dataUrl })).day as AdminDay,
     adminImage: async (pin, date) => (await post('adminImage', { pin, date })).dataUrl as string,
     answers: async (pin) => (await post('answers', { pin })).answers as Answer[],

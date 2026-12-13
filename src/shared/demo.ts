@@ -2,7 +2,7 @@
  *  Правила те же, что у Code.gs; правки и ответы живут только в этом браузере (localStorage `advent.demo.v1`). */
 import { ApiError, type Api } from './api';
 import { publicCalendar } from './calendar';
-import { DAYS } from './days';
+import { DAYS, isAvailable } from './days';
 import type { AdminDay, Answer, DayInput, Submission } from './types';
 
 export const DEMO_DEFAULT_TODAY = '2026-12-18';
@@ -35,7 +35,7 @@ export function demoToday(search: string): string {
   return DAYS.includes(v) ? v : DEMO_DEFAULT_TODAY;
 }
 
-type Stored = { days: (DayInput & { image: string | null; imageData: string | null; updatedAt: string })[]; answers: Answer[] };
+type Stored = { days: (DayInput & { image: string | null; imageData: string | null; updatedAt: string; manualOpen?: boolean })[]; answers: Answer[] };
 
 function fresh(): Stored {
   return { days: DEMO_DAYS.map((d) => ({ ...d, image: null, imageData: null, updatedAt: '' })), answers: [] };
@@ -75,7 +75,8 @@ export function createDemoApi(o: { today: string; storage: Storage; delayMs?: nu
   const fail = (code: ConstructorParameters<typeof ApiError>[0]) => Promise.reject(new ApiError(code));
   const admin = (d: Stored['days'][number]): AdminDay => ({
     date: d.date, title: d.title, emoji: d.emoji, text: d.text, taskOn: d.taskOn, taskText: d.taskText,
-    image: d.image, updatedAt: d.updatedAt, open: Boolean(d.title) && d.date <= o.today,
+    image: d.image, updatedAt: d.updatedAt, manualOpen: Boolean(d.manualOpen),
+    open: isAvailable(d.date, o.today, Boolean(d.title), Boolean(d.manualOpen)),
   });
   const find = (date: string) => state.days.find((d) => d.date === date);
   const pinOk = (pin: string) => typeof pin === 'string' && pin.trim().length > 0;
@@ -121,6 +122,16 @@ export function createDemoApi(o: { today: string; storage: Storage; delayMs?: nu
       if (!d) return fail('bad_request');
       if (!input.title.trim() && admin(d).open) return fail('title_required');
       Object.assign(d, { title: input.title.trim(), emoji: input.emoji, text: input.text, taskOn: input.taskOn, taskText: input.taskText.trim(), updatedAt: nowIso() });
+      save(state);
+      return wait(admin(d));
+    },
+    async setManualOpen(pin, date, open) {
+      if (!pinOk(pin)) return fail('invalid_pin');
+      const d = find(date);
+      if (!d) return fail('bad_request');
+      if (open && !d.title) return fail('title_required');
+      d.manualOpen = open;
+      d.updatedAt = nowIso();
       save(state);
       return wait(admin(d));
     },

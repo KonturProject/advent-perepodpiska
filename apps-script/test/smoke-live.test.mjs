@@ -41,3 +41,12 @@ test('не 12 дней — провал', async () => {
   const r = await smoke(URL_, { fetchFn: harnessFetch(b, cut) });
   expect(r.failures.join('\n')).toMatch(/12 дней/);
 });
+
+test('день, открытый вручную раньше срока, — не провал, а предупреждение', async () => {
+  const b = setupBackend();
+  b.post({ action: 'saveDay', pin: TEST_ADMIN_PIN, date: '2026-12-17', title: 'Четверг', emoji: '', text: '', taskOn: false, taskText: '' });
+  b.post({ action: 'setManualOpen', pin: TEST_ADMIN_PIN, date: '2026-12-17', open: true });
+  const r = await smoke(URL_, { fetchFn: harnessFetch(b) });
+  expect(r.failures).toEqual([]);
+  expect(r.warnings.join('\n')).toMatch(/2026-12-17 открыт раньше срока/);
+});

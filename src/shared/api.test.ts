@@ -37,6 +37,16 @@ describe('api поверх настоящего сервера', () => {
     expect(post?.contentType).toBe('text/plain;charset=utf-8');
   });
 
+  test('ручное открытие: будущий день открывается у всех и закрывается обратно', async () => {
+    const { fetchFn } = harnessFetch();
+    const api = createApi({ url: () => URL_, fetchFn });
+    await api.saveDay(TEST_ADMIN_PIN, { date: '2026-12-17', title: 'Четверг', emoji: '', text: '', taskOn: false, taskText: '' });
+    const opened = await api.setManualOpen(TEST_ADMIN_PIN, '2026-12-17', true);
+    expect(opened).toMatchObject({ date: '2026-12-17', manualOpen: true, open: true });
+    expect((await api.calendar()).days[3]).toMatchObject({ date: '2026-12-17', state: 'open' });
+    expect(await api.setManualOpen(TEST_ADMIN_PIN, '2026-12-17', false)).toMatchObject({ manualOpen: false, open: false });
+  });
+
   test('неверный PIN — ApiError invalid_pin', async () => {
     const { fetchFn } = harnessFetch();
     const err = await createApi({ url: () => URL_, fetchFn }).login('0000').catch((e) => e);
