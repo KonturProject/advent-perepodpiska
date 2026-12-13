@@ -63,6 +63,16 @@ export async function smoke(url, { fetchFn = fetch } = {}) {
     if (login.json && !(login.json.ok === false && login.json.error === 'invalid_pin')) {
       failures.push(`POST вход: ожидалось invalid_pin, пришло ${JSON.stringify(login.json).slice(0, 120)}`);
     }
+
+    // Новая версия знает ручное открытие и без PIN отвечает invalid_pin; старая не знает действия — bad_request.
+    const manual = await timed('POST ручное открытие с неверным PIN', () => fetchFn(url, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setManualOpen', pin: '0', date: DAYS[DAYS.length - 1], open: true }),
+    }));
+    if (manual.json && !(manual.json.ok === false && manual.json.error === 'invalid_pin')) {
+      failures.push(`ручное открытие: ожидалось invalid_pin, пришло ${JSON.stringify(manual.json).slice(0, 120)} — на сервере старая версия Code.gs?`);
+    }
   } catch (e) {
     failures.push(`сеть: ${e.message}`);
   }

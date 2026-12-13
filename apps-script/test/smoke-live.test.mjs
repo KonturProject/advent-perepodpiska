@@ -8,7 +8,7 @@ function harnessFetch(b, tamper = (x) => x) {
     const u = new URL(url);
     const method = init.method ?? 'GET';
     const result = method === 'GET' ? b.get(Object.fromEntries(u.searchParams)) : b.postRaw(String(init.body));
-    return new Response(JSON.stringify(tamper(result, method)), { status: 200, headers: { 'access-control-allow-origin': '*' } });
+    return new Response(JSON.stringify(tamper(result, method, String(init.body ?? ''))), { status: 200, headers: { 'access-control-allow-origin': '*' } });
   };
 }
 
@@ -49,4 +49,11 @@ test('день, открытый вручную раньше срока, — н�
   const r = await smoke(URL_, { fetchFn: harnessFetch(b) });
   expect(r.failures).toEqual([]);
   expect(r.warnings.join('\n')).toMatch(/2026-12-17 открыт раньше срока/);
+});
+
+test('сервер без ручного открытия (старая версия) — провал', async () => {
+  const b = setupBackend();
+  const old = (res, method, body) => (method === 'POST' && body.includes('setManualOpen') ? { ok: false, error: 'bad_request' } : res);
+  const r = await smoke(URL_, { fetchFn: harnessFetch(b, old) });
+  expect(r.failures.join('\n')).toMatch(/ручное открытие/);
 });
