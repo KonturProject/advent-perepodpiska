@@ -33,6 +33,13 @@ APPROVED = {
     'mailbox': ('mailbox-001', 'mailbox-sheet.png'),
 }
 
+# Руководители групп: номер фигурки → задание Codex. Фото — только в refs/ и work/ (вне git);
+# фигурка попадает сюда лишь после «нравится» владельца.
+LEADERS: dict[int, str] = {}
+# Рост фигурки в сцене на средней дорожке; ближняя дорожка крупнее в FIGURE_MAX_SCALE раз (src/scene/crowd.ts).
+FIGURE_H = 118
+FIGURE_MAX_SCALE = 1.12
+
 SCENE_W, SCENE_H = 1536, 1024
 # Положение деталей в сцене — по утверждённому эскизу refs/keyart-terem.png.
 HOUSE_W, HOUSE_CX, HOUSE_BOTTOM = 860, 768, 824
@@ -151,6 +158,23 @@ def job_image(key: str) -> Image.Image:
     return Image.open(os.path.join(JOBS, job, 'workspace', 'assets', file)).convert('RGBA')
 
 
+def job_asset(job: str) -> Image.Image:
+    """Первая картинка из manifest.json задания."""
+    workspace = os.path.join(JOBS, job, 'workspace')
+    with open(os.path.join(workspace, 'manifest.json'), encoding='utf-8') as f:
+        path = json.load(f)['assets'][0]['path']
+    return Image.open(os.path.join(workspace, path)).convert('RGBA')
+
+
+def leader_figure(img: Image.Image, n: int) -> tuple[Image.Image, dict]:
+    """Фигурка без полей и её запись для geometry.json: все одного роста FIGURE_H, имя — только номер."""
+    rgba = img.convert('RGBA')
+    if rgba.getchannel('A').getextrema()[0] == 255:
+        raise ValueError(f'Фигурка {n}: у листа нет прозрачного фона')
+    fig = trim(clean_alpha(rgba))[0]
+    return fig, {'src': f'rg-{n:02d}.webp', 'w': rnd(fig.width * FIGURE_H / fig.height), 'h': FIGURE_H}
+
+
 def cells(sheet: Image.Image, cols: int, rows: int) -> list[Image.Image]:
     cw, ch = sheet.width // cols, sheet.height // rows
     return [trim(clean_alpha(sheet.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch))))[0] for r in range(rows) for c in range(cols)]
@@ -235,6 +259,13 @@ def main() -> None:
     sizes['mailbox.webp'] = save_webp(box, 'mailbox.webp', box.width * mk)
     sizes['mailbox-flag.webp'] = save_webp(flag, 'mailbox-flag.webp', flag.width * mk)
     sizes['letter.webp'] = save_webp(letter, 'letter.webp', letter.width * mk * 0.55 * 2)
+
+    # Руководители групп гуляют перед домом.
+    geo['leaders'] = []
+    for n, job in sorted(LEADERS.items()):
+        fig, entry = leader_figure(job_asset(job), n)
+        sizes[entry['src']] = save_webp(fig, entry['src'], entry['w'] * FIGURE_MAX_SCALE)
+        geo['leaders'].append(entry)
 
     with open(GEOMETRY, 'w', encoding='utf-8') as f:
         json.dump(geo, f, ensure_ascii=False, indent=1)

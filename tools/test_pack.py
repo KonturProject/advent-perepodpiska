@@ -58,6 +58,23 @@ def test_key_out_magenta_makes_holes_transparent_and_keeps_wood():
     assert tuple(out[10, 10, :3]) == WOOD[:3]
 
 
+
+def test_leader_figure_trims_to_one_height_and_names_by_number():
+    sheet = Image.new('RGBA', (300, 500), (0, 0, 0, 0))
+    sheet.paste(Image.new('RGBA', (60, 236), (40, 90, 200, 255)), (100, 200))
+    img, fig = pack.leader_figure(sheet, 3)
+    assert img.size == (60, 236)
+    assert fig == {'src': 'rg-03.webp', 'w': 30.0, 'h': pack.FIGURE_H}
+
+
+def test_leader_figure_without_alpha_is_rejected():
+    try:
+        pack.leader_figure(Image.new('RGB', (300, 500), (255, 255, 255)), 1)
+    except ValueError as err:
+        assert 'прозрачн' in str(err)
+    else:
+        raise AssertionError('непрозрачный лист должен отклоняться')
+
 if __name__ == '__main__':
     tests = [(name, fn) for name, fn in sorted(globals().items()) if name.startswith('test_')]
     failed = 0

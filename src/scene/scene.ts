@@ -1,5 +1,6 @@
 import geometry from './geometry.json';
 import { fitScale } from './fit';
+import { mountCrowd, type Figure } from './crowd';
 
 export { fitScale };
 
@@ -95,6 +96,9 @@ export function mountScene(host: HTMLElement): SceneHandle {
   img(asset('mailbox.webp'), 'mailbox__box', mailbox, { x: 0, y: 0, w: m.w, h: m.h });
   const flag = img(asset('mailbox-flag.webp'), 'mailbox__flag', mailbox, { x: m.flag.x - m.x, y: m.flag.y - m.y, w: m.flag.w, h: m.flag.h });
   flag.style.transformOrigin = `${m.flag.pivotX}px ${m.flag.pivotY}px`;
+
+  // Руководители групп гуляют перед домом (фигурки появляются в geometry.json после «нравится» владельца).
+  mountCrowd(scene, (geometry as { leaders?: Figure[] }).leaders ?? [], asset);
 
   el('div', 'snow snow--near', scene);
 

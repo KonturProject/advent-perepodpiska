@@ -108,8 +108,32 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3770; }
 }
 .notice--on { opacity: 1; }
 
+/* Руководители групп гуляют по снегу (crowd.ts): шаг туда-обратно с передышкой, разворот на краях, прыжки. */
+.crowd { inset: 0; z-index: 0; pointer-events: none; }
+.walker { animation: walker-walk linear infinite; will-change: transform; }
+.walker__face { position: absolute; inset: 0; animation: walker-face step-end infinite; }
+.walker__shadow {
+  position: absolute; left: 14%; right: 14%; bottom: -3%; height: 9%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(28, 36, 84, .38), rgba(28, 36, 84, 0));
+}
+.scene img.walker__body { left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 100%; animation: walker-hop infinite; will-change: transform; }
+@keyframes walker-walk {
+  0% { transform: translateX(0); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  42%, 50% { transform: translateX(var(--dx)); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  92%, 100% { transform: translateX(0); }
+}
+@keyframes walker-face {
+  0% { transform: scaleX(1); }
+  46% { transform: scaleX(-1); }
+  96% { transform: scaleX(1); }
+}
+@keyframes walker-hop {
+  0%, 100% { transform: translateY(0) scale(1.03, .97); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  45% { transform: translateY(calc(-1 * var(--hop))) scale(.99, 1.01); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .snow, .smoke__puff, .snowman { animation: none !important; }
+  .snow, .smoke__puff, .snowman, .walker, .walker__face, .walker__body { animation: none !important; }
   .smoke__puff { opacity: 0; }
 }
 

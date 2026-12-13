@@ -27,7 +27,7 @@
 | `GET ?action=calendar` | все | сегодняшняя дата по Москве и 12 дней. Закрытый день — только `date` и `state` |
 | `GET ?action=image&date=…` | все | картинка дня, только если день открыт |
 | `POST submit` | все | ответ на задание открытого дня с заданием |
-| `POST login, adminDays, saveDay, setDayImage, adminImage, answers, answerPhoto, hideAnswer` | с `ADMIN_PIN` | админка |
+| `POST login, adminDays, saveDay, setManualOpen, setDayImage, adminImage, answers, answerPhoto, hideAnswer` | с `ADMIN_PIN` | админка; `setManualOpen` открывает день раньше срока для всех (колонка `manualOpen` в `Days` дописывается сама) |
 
 Окно открывается, когда наступила его дата (по Москве, по часам сервера) и у дня есть название.
 
